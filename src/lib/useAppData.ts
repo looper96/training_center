@@ -13,11 +13,13 @@ import { nowISO } from './date';
 import { diffTicketEvents } from './history';
 import { showToast } from '../components/Toast';
 import { MODULE_COMPONENTS } from '../data/pipelineDocs';
+import { DOCS_DATA } from '../data/pipelineDocContent';
 import { QUIZ } from '../data/pipelineEval';
 import { INITIAL_SITE_SETTINGS, MODS, TICKETS_SEED, ZONES_INIT } from '../data/pipelineSeed';
 import {
   canUserViewSection,
   type ModuleComponentData,
+  type ModuleDocItem,
   type PipelineTicket,
   type QuizBank,
   type SiteSectionId,
@@ -39,6 +41,7 @@ const CONTENT = {
   modules: () => doc(db, 'content', 'modules'),
   components: () => doc(db, 'content', 'components'),
   quizzes: () => doc(db, 'content', 'quizzes'),
+  docs: () => doc(db, 'content', 'docs'),
 };
 
 export function reportError(err: unknown, action: string) {
@@ -76,6 +79,8 @@ export function useAppData(profile: SystemUser | null) {
   const [trainingModules, setTrainingModules] = useState<TrainingModule[]>(MODS);
   const [moduleComponents, setModuleComponents] = useState<ModuleComponentData[]>(MODULE_COMPONENTS);
   const [quizzes, setQuizzes] = useState<QuizBank>(QUIZ);
+  // Training documents per module; a module an admin has edited is fully replaced by its saved list.
+  const [moduleDocs, setModuleDocs] = useState<Record<string, ModuleDocItem[]>>(DOCS_DATA);
 
   const isActive = profile?.status === 'active';
   const isAdmin = isActive && profile?.role === 'admin';
@@ -134,6 +139,8 @@ export function useAppData(profile: SystemUser | null) {
       // Older documents stored questions per zone (`byZone`); only the per-module bank is used now.
       onSnapshot(CONTENT.quizzes(), s => setQuizzes(s.exists() && s.data().byModule ? { ...QUIZ, ...s.data().byModule } : QUIZ),
         err => reportError(err, 'دریافت بانک سؤالات')),
+      onSnapshot(CONTENT.docs(), s => setModuleDocs(s.exists() ? { ...DOCS_DATA, ...s.data().byModule } : DOCS_DATA),
+        err => reportError(err, 'دریافت داک‌های آموزشی')),
     ];
     return () => unsubs.forEach(u => u());
   }, [isActive]);
@@ -157,6 +164,16 @@ export function useAppData(profile: SystemUser | null) {
       setDoc(doc(db, 'tickets', t.id), { ...t, history: [opened], createdBy: profile?.userId, updatedAt: ts })
     );
   };
+
+  /** Permanently deletes tickets (admin only in firestore.rules). */
+  const deleteTickets = (ids: string[]) =>
+    write('حذف تیکت', async () => {
+      for (let i = 0; i < ids.length; i += 450) {
+        const batch = writeBatch(db);
+        ids.slice(i, i + 450).forEach(id => batch.delete(doc(db, 'tickets', id)));
+        await batch.commit();
+      }
+    });
 
   const addEvaluation = (id: string, data: Record<string, unknown>) =>
     write('ثبت ارزیابی', () =>
@@ -187,6 +204,11 @@ export function useAppData(profile: SystemUser | null) {
   const saveQuizzes = (byModule: QuizBank) =>
     write('ذخیره بانک سؤالات', () => setDoc(CONTENT.quizzes(), { byModule, updatedAt: nowISO() }));
 
+  const saveModuleDocs = (moduleId: string, items: ModuleDocItem[]) =>
+    write('ذخیره محتوای آموزشی', () =>
+      setDoc(CONTENT.docs(), { byModule: { [moduleId]: items }, updatedAt: nowISO() }, { merge: true })
+    );
+
   /** Writes a backup (or the bundled defaults) back to Firestore. Users are never imported. */
   const restore = (data: {
     tickets?: PipelineTicket[];
@@ -195,6 +217,7 @@ export function useAppData(profile: SystemUser | null) {
     trainingModules?: TrainingModule[];
     moduleComponents?: ModuleComponentData[];
     quizzes?: QuizBank;
+    moduleDocs?: Record<string, ModuleDocItem[]>;
   }) =>
     write('بازیابی داده‌ها', async () => {
       const ops: Array<(b: ReturnType<typeof writeBatch>) => void> = [];
@@ -208,6 +231,7 @@ export function useAppData(profile: SystemUser | null) {
       if (data.trainingModules) ops.push(b => b.set(CONTENT.modules(), { items: data.trainingModules, updatedAt: ts }));
       if (data.moduleComponents) ops.push(b => b.set(CONTENT.components(), { items: data.moduleComponents, updatedAt: ts }));
       if (data.quizzes) ops.push(b => b.set(CONTENT.quizzes(), { byModule: data.quizzes, updatedAt: ts }));
+      if (data.moduleDocs) ops.push(b => b.set(CONTENT.docs(), { byModule: data.moduleDocs, updatedAt: ts }));
 
       // Firestore batches are limited to 500 writes.
       for (let i = 0; i < ops.length; i += 450) {
@@ -225,6 +249,7 @@ export function useAppData(profile: SystemUser | null) {
       trainingModules: MODS,
       moduleComponents: MODULE_COMPONENTS,
       quizzes: QUIZ,
+      moduleDocs: DOCS_DATA,
     });
 
   return {
@@ -236,8 +261,11 @@ export function useAppData(profile: SystemUser | null) {
     trainingModules,
     moduleComponents,
     quizzes,
+    moduleDocs,
+    saveModuleDocs,
     saveTicket,
     addTicket,
+    deleteTickets,
     addEvaluation,
     saveUser,
     deleteUser,

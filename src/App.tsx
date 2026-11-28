@@ -233,6 +233,7 @@ function MainApp({ profile, onSignOut }: { profile: SystemUser; onSignOut: () =>
       systemUsers: data.users,
       trainingModules: data.trainingModules,
       moduleComponents: data.moduleComponents,
+      moduleDocs: data.moduleDocs,
       siteSettings: data.siteSettings,
       zoneConfigs: data.zoneConfigs,
       quizzes: data.quizzes,
@@ -255,6 +256,7 @@ function MainApp({ profile, onSignOut }: { profile: SystemUser; onSignOut: () =>
       zoneConfigs: backup.zoneConfigs,
       trainingModules: backup.trainingModules,
       moduleComponents: backup.moduleComponents,
+      moduleDocs: backup.moduleDocs && typeof backup.moduleDocs === 'object' ? backup.moduleDocs : undefined,
       // Backups made before the per-module question bank keyed questions by zone; those are skipped.
       quizzes:
         backup.quizzes && typeof backup.quizzes === 'object' && !('hub' in backup.quizzes) ? backup.quizzes : undefined,
@@ -360,6 +362,7 @@ function MainApp({ profile, onSignOut }: { profile: SystemUser; onSignOut: () =>
                 canEdit={canEditCurrentSection}
                 tickets={data.tickets}
                 modules={data.trainingModules}
+                components={data.moduleComponents}
                 zoneConfigs={data.zoneConfigs}
                 positions={positions}
                 onUpdateTicket={handleUpdateTicket}
@@ -392,6 +395,7 @@ function MainApp({ profile, onSignOut }: { profile: SystemUser; onSignOut: () =>
                 onNavigateToExplorer={() => handleNavigate('v-doc')}
                 components={data.moduleComponents}
                 modules={data.trainingModules}
+                docs={data.moduleDocs}
               />
             )}
 
@@ -418,6 +422,12 @@ function MainApp({ profile, onSignOut }: { profile: SystemUser; onSignOut: () =>
                 onLoadDefaults={data.loadDefaults}
                 quizzes={data.quizzes}
                 positions={positions}
+                tickets={data.tickets}
+                zoneConfigs={data.zoneConfigs}
+                onSaveTicket={data.saveTicket}
+                moduleDocs={data.moduleDocs}
+                onSaveModuleDocs={data.saveModuleDocs}
+                onDeleteTickets={data.deleteTickets}
                 onAddQuizQuestion={handleAddQuizQuestion}
                 onDeleteQuizQuestion={handleDeleteQuizQuestion}
               />

@@ -8,6 +8,9 @@ import {
   QuizQuestion, 
   QuizBank,
   JobPosition,
+  PipelineTicket,
+  ZoneConfigs,
+  ModuleDocItem,
   TrainingModule, 
   SiteSectionId, 
   SITE_SECTIONS, 
@@ -22,6 +25,8 @@ import {
 import { ROLE_LABELS, MODS, DEFAULT_QUESTIONS_PER_MODULE } from '../data/pipelineSeed';
 import { QUIZ } from '../data/pipelineEval';
 import { showToast } from './Toast';
+import { TicketAdminPanel } from './TicketAdminPanel';
+import { ModuleDocsEditor } from './ModuleDocsEditor';
 import { 
   Users, 
   Shield, 
@@ -51,7 +56,9 @@ import {
   ShieldCheck, 
   ShieldAlert,
   CheckSquare, 
-  Square 
+  Square,
+  Ticket,
+  FileText
 } from 'lucide-react';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../lib/firebase';
@@ -86,6 +93,12 @@ export interface AdminSettingsViewProps {
   quizzes?: QuizBank;
   /** Hiring positions and their modules (stored in siteSettings.positions). */
   positions: JobPosition[];
+  tickets: PipelineTicket[];
+  zoneConfigs: ZoneConfigs;
+  onSaveTicket: (t: PipelineTicket) => Promise<boolean>;
+  moduleDocs: Record<string, ModuleDocItem[]>;
+  onSaveModuleDocs: (moduleId: string, items: ModuleDocItem[]) => Promise<boolean>;
+  onDeleteTickets: (ids: string[]) => Promise<boolean>;
   onAddQuizQuestion?: (moduleId: string, question: QuizQuestion) => void;
   onDeleteQuizQuestion?: (moduleId: string, index: number) => void;
 }
@@ -111,10 +124,16 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
   onLoadDefaults,
   quizzes = QUIZ,
   positions,
+  tickets,
+  zoneConfigs,
+  onSaveTicket,
+  onDeleteTickets,
+  moduleDocs,
+  onSaveModuleDocs,
   onAddQuizQuestion,
   onDeleteQuizQuestion
 }) => {
-  const [activeTab, setActiveTab] = useState<'users' | 'modules' | 'components' | 'fields' | 'quizzes' | 'backup'>(isAdmin ? 'users' : 'modules');
+  const [activeTab, setActiveTab] = useState<'users' | 'tickets' | 'modules' | 'docs' | 'components' | 'fields' | 'quizzes' | 'backup'>(isAdmin ? 'users' : 'modules');
   const [creatingUser, setCreatingUser] = useState(false);
 
   // Search & Filter for Users
@@ -591,7 +610,9 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
       <div className="flex items-center gap-2 border-b border-[#E3E2E7] pb-3 overflow-x-auto">
         {[
           ...(isAdmin ? [{ id: 'users', label: 'مدیریت کاربران و دسترسی بخش‌ها', icon: Users, count: users.length }] : []),
+          ...(isAdmin ? [{ id: 'tickets', label: 'مدیریت تیکت‌ها', icon: Ticket, count: tickets.length }] : []),
           { id: 'modules', label: 'ساختار ماژول‌ها (M1-M8)', icon: Layers, count: activeModules.length },
+          { id: 'docs', label: 'محتوای آموزشی ماژول‌ها', icon: FileText, count: Object.values(moduleDocs).reduce((n, d) => n + d.length, 0) },
           { id: 'components', label: 'محتوا و اجزای عملیاتی (SOPها)', icon: BookOpen, count: components.length },
           { id: 'fields', label: 'کم و زیاد کردن فیلدها و نمایش', icon: Sliders, count: (settings.ticketCustomFields?.length || 0) + (settings.componentCustomFields?.length || 0) },
           { id: 'quizzes', label: 'بانک آزمون تئوری', icon: HelpCircle },
@@ -622,6 +643,21 @@ export const AdminSettingsView: React.FC<AdminSettingsViewProps> = ({
           );
         })}
       </div>
+
+      {activeTab === 'docs' && (
+        <ModuleDocsEditor canEdit={canEdit} modules={activeModules} docs={moduleDocs} onSave={onSaveModuleDocs} />
+      )}
+
+      {activeTab === 'tickets' && isAdmin && (
+        <TicketAdminPanel
+          tickets={tickets}
+          positions={positions}
+          zoneConfigs={zoneConfigs}
+          settings={settings}
+          onSaveTicket={onSaveTicket}
+          onDeleteTickets={onDeleteTickets}
+        />
+      )}
 
       {/* ======================================================== */}
       {/* TAB 1: USER & GRANULAR ACCESS MANAGEMENT */}

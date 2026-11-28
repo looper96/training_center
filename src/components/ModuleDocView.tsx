@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { DOCS_DATA } from '../data/pipelineDocContent';
+import { DOC_BODY_CLASS, sanitizeDocHtml } from '../lib/docFormat';
 import { MODS } from '../data/pipelineSeed';
-import { ModuleComponentData, TrainingModule } from '../types/pipeline';
+import { ModuleComponentData, ModuleDocItem, TrainingModule } from '../types/pipeline';
 import { BookOpen, ArrowLeft, Layers, FileText } from 'lucide-react';
 
 interface ModuleDocViewProps {
@@ -9,14 +10,16 @@ interface ModuleDocViewProps {
   onNavigateToExplorer: () => void;
   components?: ModuleComponentData[];
   modules?: TrainingModule[];
+  /** Module documents (Firestore-backed, falls back to the bundled content). */
+  docs?: Record<string, ModuleDocItem[]>;
 }
 
-export const ModuleDocView: React.FC<ModuleDocViewProps> = ({ moduleId, onNavigateToExplorer, components, modules }) => {
+export const ModuleDocView: React.FC<ModuleDocViewProps> = ({ moduleId, onNavigateToExplorer, components, modules, docs }) => {
   const [selectedDocIndex, setSelectedDocIndex] = useState<number>(0);
 
   const allMods = modules || MODS;
   const moduleInfo = allMods.find(m => m.id === moduleId) || allMods[0] || { id: moduleId, name: moduleId, loc: '' };
-  const docsList = DOCS_DATA[moduleId] || [];
+  const docsList = (docs ?? DOCS_DATA)[moduleId] || [];
 
   const dynamicModuleComps = (components || []).filter(c => c['ماژول'] === moduleId);
 
@@ -84,8 +87,8 @@ export const ModuleDocView: React.FC<ModuleDocViewProps> = ({ moduleId, onNaviga
           </div>
 
           <div
-            className="text-xs leading-relaxed text-[#1A1B1F] space-y-3 prose max-w-none [&_table]:w-full [&_table]:text-right [&_table]:border-collapse [&_th]:bg-[#FAF8FE] [&_th]:text-[#835500] [&_th]:p-2.5 [&_th]:border-b [&_th]:border-[#E3E2E7] [&_td]:p-2.5 [&_td]:border-b [&_td]:border-[#E3E2E7] [&_ul]:list-disc [&_ul]:pr-5 [&_p]:my-2 [&_h3]:text-[#835500] [&_h3]:font-bold [&_h3]:text-sm [&_h3]:mt-4 [&_strong]:text-[#1A1B1F]"
-            dangerouslySetInnerHTML={{ __html: activeDoc.h }}
+            className={DOC_BODY_CLASS}
+            dangerouslySetInnerHTML={{ __html: sanitizeDocHtml(activeDoc.h) }}
           />
         </div>
       ) : (

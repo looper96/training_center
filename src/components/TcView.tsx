@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PipelineTicket, TrainingModule, ZoneConfigs, JobPosition } from '../types/pipeline';
+import { PipelineTicket, TrainingModule, ZoneConfigs, JobPosition, ModuleComponentData, AssignedModule } from '../types/pipeline';
 import { ZONE_LABEL } from '../data/pipelineSeed';
 import { collectWeakModules, defaultModulesFor, positionLabel, sortModules } from '../lib/assessment';
 import { ArrowLeft, CheckCircle2, UserCheck, BookOpen, RotateCcw, AlertTriangle, Play, ShieldAlert, GraduationCap } from 'lucide-react';
@@ -10,6 +10,8 @@ interface TcViewProps {
   canEdit?: boolean;
   tickets: PipelineTicket[];
   modules: TrainingModule[];
+  /** Module components; their titles are the headings that can be assigned per module. */
+  components: ModuleComponentData[];
   zoneConfigs: ZoneConfigs;
   positions: JobPosition[];
   onUpdateTicket: (ticket: PipelineTicket) => void;
@@ -21,6 +23,7 @@ export const TcView: React.FC<TcViewProps> = ({
   canEdit = true,
   tickets,
   modules,
+  components,
   zoneConfigs,
   positions,
   onUpdateTicket,
@@ -34,6 +37,12 @@ export const TcView: React.FC<TcViewProps> = ({
   const [mentorName, setMentorName] = useState('');
   const [reviewNote, setReviewNote] = useState('');
   const [selectedModuleIds, setSelectedModuleIds] = useState<string[]>([]);
+  // Chosen headings per module (absent = every heading of that module).
+  const [selectedTopics, setSelectedTopics] = useState<Record<string, string[]>>({});
+  const [expandedModule, setExpandedModule] = useState<string | null>(null);
+
+  const topicsOf = (moduleId: string) => components.filter(c => c['ماژول'] === moduleId).map(c => c['جزء']);
+  const plannedTopics = (m: AssignedModule) => m.topics ?? topicsOf(m.id);
   const [classStartDate, setClassStartDate] = useState('');
 
   // Retrain picker modal
@@ -138,7 +147,17 @@ export const TcView: React.FC<TcViewProps> = ({
       showToast('حداقل یک ماژول برای آموزش انتخاب کنید.', 'warning');
       return;
     }
-    const assigned = sortModules(selectedModuleIds).map(id => ({ id, done: false }));
+    const emptyModule = sortModules(selectedModuleIds).find(id => topicsOf(id).length > 0 && selectedTopics[id]?.length === 0);
+    if (emptyModule) {
+      showToast(`برای ماژول ${emptyModule} حداقل یک سرتیتر انتخاب کنید.`, 'warning');
+      return;
+    }
+    const assigned = sortModules(selectedModuleIds).map(id => ({
+      id,
+      done: false,
+      topics: selectedTopics[id] ?? topicsOf(id),
+      topicsDone: [],
+    }));
     const updated: PipelineTicket = {
       ...t,
       status: 'training',
@@ -169,7 +188,10 @@ export const TcView: React.FC<TcViewProps> = ({
       return;
     }
     if (!t.tc) return;
-    const updatedModules = t.tc.assignedModules.map(m => m.id === modId ? { ...m, done } : m);
+    // Ticking a whole module marks all of its headings (and unticking clears them).
+    const updatedModules = t.tc.assignedModules.map(m =>
+      m.id === modId ? { ...m, done, topicsDone: done ? plannedTopics(m) : [] } : m
+    );
     const updated: PipelineTicket = {
       ...t,
       tc: {
@@ -178,6 +200,25 @@ export const TcView: React.FC<TcViewProps> = ({
       }
     };
     onUpdateTicket(updated);
+  };
+
+  /** Marks one heading of a module as taught; the module completes when all its headings are. */
+  const handleToggleTopic = (t: PipelineTicket, modId: string, topic: string, checked: boolean) => {
+    if (!canEdit) {
+      showToast('حساب کاربری شما دارای دسترسی فقط مشاهده است.', 'warning');
+      return;
+    }
+    if (!t.tc) return;
+    const updatedModules = t.tc.assignedModules.map(m => {
+      if (m.id !== modId) return m;
+      const planned = plannedTopics(m);
+      const done = new Set(m.topicsDone ?? []);
+      if (checked) done.add(topic);
+      else done.delete(topic);
+      const topicsDone = planned.filter(x => done.has(x));
+      return { ...m, topicsDone, done: topicsDone.length === planned.length };
+    });
+    onUpdateTicket({ ...t, tc: { ...t.tc, assignedModules: updatedModules } });
   };
 
   const handleEnterEvaluation = (t: PipelineTicket) => {
@@ -239,10 +280,9 @@ export const TcView: React.FC<TcViewProps> = ({
     const t = tickets.find(x => x.id === retrainTicketId);
     if (!t || !t.tc) return;
 
-    const updatedModules = t.tc.assignedModules.map(m => ({
-      ...m,
-      done: retrainModules.includes(m.id) ? false : m.done
-    }));
+    const updatedModules = t.tc.assignedModules.map(m =>
+      retrainModules.includes(m.id) ? { ...m, done: false, topicsDone: [] } : m
+    );
 
     const updated: PipelineTicket = {
       ...t,
@@ -366,6 +406,8 @@ export const TcView: React.FC<TcViewProps> = ({
                 onClick={() => {
                   setSelectedTicketId(t.id);
                   setSelectedModuleIds(defaultModulesFor(t.zone, t.position, zoneConfigs, positions));
+                  setSelectedTopics({});
+                  setExpandedModule(null);
                   setMentorName(t.tc?.mentor || '');
                   setReviewNote(t.tc?.initialReviewNote || '');
                 }}
@@ -534,6 +576,56 @@ export const TcView: React.FC<TcViewProps> = ({
                         </label>
                       ))}
                     </div>
+
+                    {/* Headings of each chosen module */}
+                    <div className="mt-3 space-y-2">
+                      <span className="block text-[#1A1B1F] font-bold">سرتیترهای آموزشی هر ماژول</span>
+                      <p className="text-[11px] text-[#524534]">به‌طور پیش‌فرض همه سرتیترها انتخاب شده‌اند؛ برای هر ماژول می‌توانید فقط سرتیترهای لازم را نگه دارید.</p>
+                      {sortModules(selectedModuleIds).map(id => {
+                        const all = topicsOf(id);
+                        const chosen = selectedTopics[id] ?? all;
+                        const open = expandedModule === id;
+                        return (
+                          <div key={id} className="bg-white border border-[#E3E2E7] rounded-xl">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedModule(open ? null : id)}
+                              className="w-full flex items-center justify-between p-2.5 text-right"
+                            >
+                              <span className="font-bold text-[#835500]">{id} — {modules.find(m => m.id === id)?.name}</span>
+                              <span className="text-[11px] text-[#524534]">
+                                {all.length ? `${chosen.length.toLocaleString('fa-IR')} از ${all.length.toLocaleString('fa-IR')} سرتیتر` : 'بدون سرتیتر'} {open ? '▲' : '▼'}
+                              </span>
+                            </button>
+                            {open && all.length > 0 && (
+                              <div className="border-t border-[#E3E2E7] p-2.5 space-y-1.5">
+                                <div className="flex gap-3 text-[11px] font-bold">
+                                  <button type="button" disabled={!canEdit} onClick={() => setSelectedTopics(p => ({ ...p, [id]: all }))} className="text-[#835500] hover:underline">انتخاب همه</button>
+                                  <button type="button" disabled={!canEdit} onClick={() => setSelectedTopics(p => ({ ...p, [id]: [] }))} className="text-[#524534] hover:underline">برداشتن همه</button>
+                                </div>
+                                {all.map(topic => (
+                                  <label key={topic} className="flex items-start gap-2 cursor-pointer text-[#1A1B1F]">
+                                    <input
+                                      type="checkbox"
+                                      disabled={!canEdit}
+                                      checked={chosen.includes(topic)}
+                                      onChange={e =>
+                                        setSelectedTopics(p => ({
+                                          ...p,
+                                          [id]: e.target.checked ? all.filter(x => x === topic || chosen.includes(x)) : chosen.filter(x => x !== topic),
+                                        }))
+                                      }
+                                      className="accent-[#F5A623] mt-0.5"
+                                    />
+                                    <span>{topic}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div>
@@ -653,12 +745,13 @@ export const TcView: React.FC<TcViewProps> = ({
               return (
                 <div
                   key={m.id}
-                  className={`p-3.5 rounded-2xl border flex items-center justify-between gap-4 transition-all ${
+                  className={`p-3.5 rounded-2xl border transition-all space-y-3 ${
                     m.done 
                       ? 'bg-emerald-50/50 border-emerald-300' 
                       : 'bg-white border-[#E3E2E7]'
                   }`}
                 >
+                 <div className="flex items-center justify-between gap-4">
                   <label className="flex items-center gap-3 cursor-pointer text-xs font-bold text-[#1A1B1F] flex-1 select-none">
                     <input
                       type="checkbox"
@@ -681,6 +774,27 @@ export const TcView: React.FC<TcViewProps> = ({
                   <span className={`pl-tag ${m.done ? 'good' : 'warn'}`}>
                     {m.done ? 'تکمیل شد ✓' : 'در حال تدریس'}
                   </span>
+                 </div>
+
+                  {plannedTopics(m).length > 0 && (
+                    <div className="border-t border-[#E3E2E7] pt-2.5 space-y-1.5 text-xs">
+                      <span className="text-[11px] font-bold text-[#524534]">
+                        سرتیترهای آموزش‌داده‌شده: {(m.topicsDone ?? []).filter(x => plannedTopics(m).includes(x)).length.toLocaleString('fa-IR')} از {plannedTopics(m).length.toLocaleString('fa-IR')}
+                      </span>
+                      {plannedTopics(m).map(topic => (
+                        <label key={topic} className="flex items-start gap-2 cursor-pointer text-[#1A1B1F]">
+                          <input
+                            type="checkbox"
+                            disabled={!canEdit}
+                            checked={(m.topicsDone ?? []).includes(topic)}
+                            onChange={e => handleToggleTopic(selectedTicket, m.id, topic, e.target.checked)}
+                            className="accent-emerald-600 mt-0.5"
+                          />
+                          <span className={(m.topicsDone ?? []).includes(topic) ? 'text-emerald-800' : ''}>{topic}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}
