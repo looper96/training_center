@@ -10,6 +10,7 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { nowISO } from './date';
+import { diffTicketEvents } from './history';
 import { showToast } from '../components/Toast';
 import { MODULE_COMPONENTS } from '../data/pipelineDocs';
 import { QUIZ } from '../data/pipelineEval';
@@ -138,13 +139,24 @@ export function useAppData(profile: SystemUser | null) {
   }, [isActive]);
 
   // ---------- Tickets ----------
-  const saveTicket = (t: PipelineTicket) =>
-    write('ذخیره تیکت', () => setDoc(doc(db, 'tickets', t.id), { ...t, updatedAt: nowISO() }));
-
-  const addTicket = (t: PipelineTicket) =>
-    write('ثبت درخواست', () =>
-      setDoc(doc(db, 'tickets', t.id), { ...t, createdBy: profile?.userId, updatedAt: nowISO() })
+  // Every save appends what changed to the ticket's history (status moves, HR candidate, evaluation results…).
+  const saveTicket = (t: PipelineTicket) => {
+    const ts = nowISO();
+    const prev = tickets.find(x => x.id === t.id);
+    const events = diffTicketEvents(prev, t, profile?.displayName, ts);
+    const history = events.length ? [...(t.history ?? prev?.history ?? []), ...events] : t.history ?? prev?.history;
+    return write('ذخیره تیکت', () =>
+      setDoc(doc(db, 'tickets', t.id), { ...t, ...(history ? { history } : {}), updatedAt: ts })
     );
+  };
+
+  const addTicket = (t: PipelineTicket) => {
+    const ts = nowISO();
+    const opened = { type: 'opened' as const, date: ts, by: profile?.displayName, note: `درخواست‌دهنده: ${t.requestedBy}` };
+    return write('ثبت درخواست', () =>
+      setDoc(doc(db, 'tickets', t.id), { ...t, history: [opened], createdBy: profile?.userId, updatedAt: ts })
+    );
+  };
 
   const addEvaluation = (id: string, data: Record<string, unknown>) =>
     write('ثبت ارزیابی', () =>

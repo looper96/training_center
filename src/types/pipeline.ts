@@ -23,7 +23,7 @@ export interface SiteSectionInfo {
 }
 
 export const SITE_SECTIONS: SiteSectionInfo[] = [
-  { id: 'dashboard', label: 'داشبورد پایپ‌لاین', description: 'مشاهده آمار کلی، وضعیت کاندیداها و فیلترها', views: ['v-pl-dashboard', 'v-home'] },
+  { id: 'dashboard', label: 'داشبورد پایپ‌لاین', description: 'مشاهده آمار کلی، وضعیت کاندیداها و فیلترها', views: ['v-pl-dashboard', 'v-pl-history', 'v-home'] },
   { id: 'request', label: 'ثبت درخواست جدید', description: 'ثبت نیاز نیروی انسانی توسط عملیات', views: ['v-pl-request'] },
   { id: 'hr', label: 'منابع انسانی (HR)', description: 'بررسی متقاضیان، مصاحبه اولیه و ارجاع به آموزش', views: ['v-pl-hr'] },
   { id: 'tc', label: 'مرکز آموزش (TC)', description: 'برنامه‌ریزی آموزشی، منتورینگ و پیشرفت ماژول‌ها', views: ['v-pl-tc'] },
@@ -180,6 +180,24 @@ export interface CandidateTC {
   outcome: CandidateOutcome | null;
 }
 
+/**
+ * One entry in a position's history. Recorded automatically whenever a ticket is saved
+ * (see `diffTicketEvents` in src/lib/history.ts), so the full flow can be replayed later.
+ */
+export interface TicketEvent {
+  type: 'opened' | 'status' | 'hr_saved' | 'eval' | 'ops_confirmed';
+  date: string;
+  by?: string;
+  /** For `status`: the stage the ticket moved to / from. */
+  status?: TicketStatus;
+  from?: TicketStatus;
+  /** For `eval`: the evaluation stage key (c2…c8) and its result. */
+  stage?: string;
+  pass?: boolean;
+  candidate?: string;
+  note?: string;
+}
+
 export interface PipelineTicket {
   id: string;
   zone: ZoneType;
@@ -195,6 +213,8 @@ export interface PipelineTicket {
   hr: CandidateHR | null;
   tc: CandidateTC | null;
   customFields?: Record<string, any>;
+  /** Append-only flow history (absent on tickets created before it existed). */
+  history?: TicketEvent[];
   createdBy?: string;
   updatedAt?: string;
 }

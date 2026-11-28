@@ -3,6 +3,7 @@ import { ShieldAlert, ArrowLeft } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { HomeView } from './components/HomeView';
 import { DashboardView } from './components/DashboardView';
+import { PositionHistoryView } from './components/PositionHistoryView';
 import { RequestView } from './components/RequestView';
 import { HrView } from './components/HrView';
 import { TcView } from './components/TcView';
@@ -37,6 +38,7 @@ import {
 
 const VIEW_SECTIONS: Record<string, SiteSectionId> = {
   'v-pl-dashboard': 'dashboard',
+  'v-pl-history': 'dashboard',
   'v-pl-request': 'request',
   'v-pl-hr': 'hr',
   'v-pl-tc': 'tc',
@@ -326,6 +328,10 @@ function MainApp({ profile, onSignOut }: { profile: SystemUser; onSignOut: () =>
                 tickets={data.tickets}
                 onNavigate={handleNavigate}
               />
+            )}
+
+            {currentView === 'v-pl-history' && (
+              <PositionHistoryView tickets={data.tickets} positions={positions} />
             )}
 
             {currentView === 'v-pl-request' && (
