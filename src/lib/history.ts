@@ -156,7 +156,7 @@ function legacyEntries(t: PipelineTicket): TimelineEntry[] {
   for (const r of t.returnHistory ?? []) {
     add('returned', `عودت پرونده به HR — ${r.name}`, r.date, 'bad', `${r.reason} (${r.by})`);
   }
-  if (t.hr && !returnedSince) add('hr', `مصاحبه و معرفی کاندیدا توسط HR${name}`, t.hr.interviewDate, 'neutral');
+  if (t.hr && !returnedSince && !recorded.some(e => e.type === 'hr_saved')) add('hr', `مصاحبه و معرفی کاندیدا توسط HR${name}`, t.hr.interviewDate, 'neutral');
   if (idx >= statusIndex('referred_to_training')) add('referred', `ارجاع از HR به Training Center${name}`, t.hr?.tcEntryDate, 'neutral');
   if (idx >= statusIndex('training')) add('training', `شروع دوره آموزش${name}`, t.tc?.classStartDate, 'neutral');
   if (idx >= statusIndex('evaluation')) add('evaluation', `ورود به مرحله ارزیابی${name}`, null, 'neutral');

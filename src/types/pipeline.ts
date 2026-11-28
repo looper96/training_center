@@ -149,6 +149,10 @@ export interface CandidateHR {
 export interface AssignedModule {
   id: string;
   done: boolean;
+  /** Headings (component titles) of the module this person is trained on; absent = all headings. */
+  topics?: string[];
+  /** Headings already taught. */
+  topicsDone?: string[];
   startDate?: string;
   endDate?: string;
 }

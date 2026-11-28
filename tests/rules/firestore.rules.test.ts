@@ -171,6 +171,8 @@ describe('content & settings', () => {
     await assertFails(setDoc(doc(as('t1'), 'content', 'components'), { items: [] }));
     await assertFails(setDoc(doc(as('t1'), 'siteSettings', 'global'), { passingScorePct: 0 }));
     await assertSucceeds(setDoc(doc(as('admin'), 'content', 'components'), { items: [] }));
+    await assertSucceeds(setDoc(doc(as('admin'), 'content', 'docs'), { byModule: {} }));
+    await assertFails(setDoc(doc(as('t1'), 'content', 'docs'), { byModule: {} }));
     await assertFails(setDoc(doc(as('admin'), 'content', 'other'), { items: [] }));
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'content', 'components')));
   });

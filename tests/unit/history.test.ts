@@ -110,3 +110,18 @@ describe('older tickets that start recording later', () => {
     expect(buildTimeline(t).filter(e => e.kind === 'evaluation')[0].at).not.toBeNull();
   });
 });
+
+describe('HR candidate recorded after the rebuild point', () => {
+  it('is not shown twice', () => {
+    const t = ticket({
+      status: 'training',
+      hr: { candidateName: 'رضا', interviewDate: '', tcEntryDate: '', selfDeclaredTech: '' },
+      tc: tc(),
+      history: [
+        { type: 'hr_saved', candidate: 'رضا', date: '2026-11-28T10:00:00Z' },
+        { type: 'status', from: 'requested', status: 'training', date: '2026-11-28T10:00:00Z' },
+      ],
+    });
+    expect(buildTimeline(t).map(e => e.kind)).toEqual(['opened', 'hr', 'training']);
+  });
+});

@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { History, ArrowLeft, Search, Clock, RotateCcw, CheckCircle2, CircleDot } from 'lucide-react';
+import { History, ArrowLeft, Search, Clock, RotateCcw, CheckCircle2, CircleDot, Download } from 'lucide-react';
 import { PipelineTicket, ZoneType, JobPosition } from '../types/pipeline';
 import { ZONE_LABEL, STATUS_LABEL } from '../data/pipelineSeed';
 import { buildTimeline, summarize, type TimelineEntry } from '../lib/history';
 import { positionLabel } from '../lib/assessment';
-import { formatDate } from '../lib/date';
+import { formatDate, nowISO } from '../lib/date';
+import { downloadCsv } from '../lib/csv';
 
 interface PositionHistoryViewProps {
   tickets: PipelineTicket[];
@@ -13,6 +14,43 @@ interface PositionHistoryViewProps {
 
 const fa = (n: number) => n.toLocaleString('fa-IR');
 const days = (n: number | null) => (n === null ? '—' : `${fa(n)} روز`);
+
+type Row = { t: PipelineTicket; timeline: TimelineEntry[]; summary: ReturnType<typeof summarize> };
+
+const isoDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : '');
+const today = () => nowISO().slice(0, 10);
+
+function exportSummary(rows: Row[], positions: JobPosition[]) {
+  const header = [
+    'شناسه', 'بخش', 'زون', 'شعبه', 'درخواست‌دهنده', 'کاندیدا', 'وضعیت فعلی',
+    'تاریخ باز شدن', 'تاریخ باز شدن (میلادی)', 'تاریخ تحویل به عملیات', 'تاریخ تحویل (میلادی)',
+    'کل زمان (روز)', 'برگشت به HR', 'بازآموزی',
+    ...rows[0]?.summary.phases.map(p => `${p.label} (روز)`) ?? [],
+  ];
+  const body = rows.map(({ t, timeline, summary }) => {
+    const handover = [...timeline].reverse().find(e => e.kind === 'handover');
+    return [
+      t.id, positionLabel(positions, t.position), ZONE_LABEL[t.zone], t.location, t.requestedBy,
+      t.hr?.candidateName ?? '', STATUS_LABEL[t.status],
+      formatDate(timeline[0]?.date), isoDay(summary.openedAt),
+      summary.closed ? formatDate(handover?.date) : '', isoDay(summary.handedOverAt),
+      summary.leadDays ?? '', summary.returns, summary.retrains,
+      ...summary.phases.map(p => p.days ?? ''),
+    ];
+  });
+  downloadCsv(`position-history-summary-${today()}.csv`, [header, ...body]);
+}
+
+function exportEvents(rows: Row[], positions: JobPosition[], name = `position-history-events-${today()}.csv`) {
+  const header = ['شناسه', 'بخش', 'زون', 'شعبه', 'ردیف', 'رویداد', 'تاریخ', 'تاریخ (میلادی)', 'فاصله از رویداد قبل (روز)', 'توضیح', 'ثبت توسط'];
+  const body = rows.flatMap(({ t, timeline }) =>
+    timeline.map((e, i) => [
+      t.id, positionLabel(positions, t.position), ZONE_LABEL[t.zone], t.location, i + 1,
+      e.label, e.date ? formatDate(e.date) : '', isoDay(e.at), e.gapDays ?? '', e.detail ?? '', e.by ?? '',
+    ])
+  );
+  downloadCsv(name, [header, ...body]);
+}
 
 const DOT: Record<TimelineEntry['tone'], string> = {
   neutral: 'bg-[#F5A623] border-[#F5A623]',
@@ -34,7 +72,7 @@ export const PositionHistoryView: React.FC<PositionHistoryViewProps> = ({ ticket
   const [zone, setZone] = useState<ZoneType | ''>('');
   const [state, setState] = useState<'all' | 'open' | 'closed'>('all');
 
-  const rows = useMemo(
+  const rows: Row[] = useMemo(
     () =>
       tickets.map(t => {
         const timeline = buildTimeline(t);
@@ -65,6 +103,7 @@ export const PositionHistoryView: React.FC<PositionHistoryViewProps> = ({ ticket
     const { t, timeline, summary } = selected;
     return (
       <div className="space-y-6">
+        <div className="flex items-center justify-between gap-3">
         <button
           onClick={() => setSelectedId(null)}
           className="text-xs text-[#524534] hover:text-[#835500] font-bold flex items-center gap-1.5"
@@ -72,6 +111,14 @@ export const PositionHistoryView: React.FC<PositionHistoryViewProps> = ({ ticket
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>بازگشت به فهرست پوزیشن‌ها</span>
         </button>
+        <button
+          onClick={() => exportEvents([selected], positions, `position-${t.id}-history.csv`)}
+          className="md-btn-secondary text-xs flex items-center gap-1.5"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>خروجی CSV این پوزیشن</span>
+        </button>
+        </div>
 
         <div className="bg-white border border-[#E3E2E7] rounded-3xl p-6 shadow-xs space-y-4">
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
@@ -211,6 +258,24 @@ export const PositionHistoryView: React.FC<PositionHistoryViewProps> = ({ ticket
           <option value="open">باز (در جریان)</option>
           <option value="closed">تحویل‌شده</option>
         </select>
+        <button
+          disabled={filtered.length === 0}
+          onClick={() => exportSummary(filtered, positions)}
+          className="md-btn-secondary text-xs flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+          title="یک ردیف برای هر پوزیشن (با همین فیلترها)"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>خروجی CSV خلاصه</span>
+        </button>
+        <button
+          disabled={filtered.length === 0}
+          onClick={() => exportEvents(filtered, positions)}
+          className="md-btn-secondary text-xs flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+          title="یک ردیف برای هر رویداد از تاریخچه (با همین فیلترها)"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>خروجی CSV همه رویدادها</span>
+        </button>
       </div>
 
       <div className="space-y-3">

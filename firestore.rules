@@ -172,7 +172,7 @@ service cloud.firestore {
 
     match /content/{docId} {
       allow read: if isActive();
-      allow write: if docId in ['modules', 'components', 'quizzes'] && canEdit('admin');
+      allow write: if docId in ['modules', 'components', 'quizzes', 'docs'] && canEdit('admin');
     }
   }
 }
