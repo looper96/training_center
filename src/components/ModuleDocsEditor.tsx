@@ -23,13 +23,15 @@ const TYPE_LABEL: Record<DocSectionType, string> = {
   text: 'متن (پاراگراف)',
   list: 'فهرست نقطه‌ای',
   table: 'جدول',
+  note: 'کادر یادداشت',
   html: 'HTML (پیشرفته)',
 };
 
 const BODY_HINT: Record<DocSectionType, string> = {
-  text: 'متن این بخش...',
-  list: 'هر مورد در یک خط',
+  text: 'متن این بخش... (پاراگراف‌ها را با یک خط خالی جدا کنید)',
+  list: 'هر مورد در یک خط — مثال: **چیدمان (Stow):** بر اساس لیبل و FIFO',
   table: 'هر ردیف در یک خط، ستون‌ها با | جدا شوند؛ خط اول عنوان ستون‌هاست\nمثال: آیتم | دما | ماندگاری',
+  note: 'متن کادر برجسته (مثلاً قانون خط قرمز یا توجه مهم)',
   html: '<p>...</p>',
 };
 
@@ -195,6 +197,10 @@ export const ModuleDocsEditor: React.FC<ModuleDocsEditorProps> = ({ canEdit, mod
               <span className="block text-[#1A1B1F] font-bold mb-1">عنوان سند</span>
               <input value={title} onChange={e => setTitle(e.target.value)} className="w-full md-input font-bold" placeholder={`[${moduleId}] T12 — ...`} />
             </label>
+
+            <p className="text-[11px] text-[#524534] bg-[#FAF8FE] border border-[#E3E2E7] rounded-xl p-2.5">
+              برای پررنگ کردن بخشی از متن آن را بین دو ستاره بگذارید؛ مثلاً <span dir="ltr" className="font-mono">**ثبت در پنل:**</span> متن…
+            </p>
 
             {sections.map((s, i) => (
               <div key={i} className="bg-[#FAF8FE] border border-[#E3E2E7] rounded-2xl p-3 space-y-2">

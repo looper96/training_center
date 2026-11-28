@@ -172,7 +172,7 @@ export const DocsExplorerView: React.FC<DocsExplorerViewProps> = ({
                     {item['منبع']}
                   </td>
                   <td className="py-3 px-4 text-[#524534] max-w-sm leading-relaxed">
-                    <div className="line-clamp-2">{item['توضیح']}</div>
+                    <div>{item['توضیح']}</div>
                     {item.customValues && Object.keys(item.customValues).length > 0 && (
                       <div className="flex flex-wrap gap-1.5 mt-1 pt-1 border-t border-[#E3E2E7] text-[10px]">
                         {Object.entries(item.customValues).map(([k, v]) => {
