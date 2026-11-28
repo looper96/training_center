@@ -115,7 +115,7 @@ export const ModuleDocView: React.FC<ModuleDocViewProps> = ({ moduleId, onNaviga
                   <strong className="text-[#1A1B1F] text-xs">{c['جزء']}</strong>
                   <span className="bg-amber-100 text-[#835500] text-[10px] font-bold px-2 py-0.5 rounded-full">{c['نوع']}</span>
                 </div>
-                <p className="text-[#524534] text-[11px] leading-relaxed line-clamp-2">
+                <p className="text-[#524534] text-[11px] leading-relaxed">
                   {c['توضیح']}
                 </p>
                 <div className="flex items-center justify-between text-[10px] text-[#835500] pt-1 border-t border-[#E3E2E7]">
