@@ -181,6 +181,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </button>
                 )}
 
+                {canAccess('dashboard') && (
+                  <button
+                    onClick={() => onNavigate('v-pl-history')}
+                    className={`w-full text-right px-3 py-2 rounded-lg text-xs transition-all flex items-center justify-between ${
+                      currentView === 'v-pl-history'
+                        ? 'bg-[#F5A623] text-[#1C1D21] font-bold shadow-sm'
+                        : 'text-[#D7C3AE] hover:text-white hover:bg-[#2F3034]'
+                    }`}
+                  >
+                    <span>تاریخچه پوزیشن‌ها</span>
+                    {renderAccessBadge('dashboard')}
+                  </button>
+                )}
+
                 {canAccess('request') && (
                   <button
                     onClick={() => onNavigate('v-pl-request')}
